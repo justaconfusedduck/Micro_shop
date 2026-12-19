@@ -338,7 +338,12 @@ export const BuyerDashboard = () => {
         }
     }, [user.name]);
     
+    const hasSearchedRef = React.useRef(false);
     useEffect(() => {
+        if (!hasSearchedRef.current) {
+            hasSearchedRef.current = true;
+            return;
+        }
         const searchProducts = async () => {
             if (debouncedSearchQuery) {
                 try {
@@ -347,30 +352,29 @@ export const BuyerDashboard = () => {
                 } catch (error) {
                     showToast(error.message, 'error');
                 }
-            } else if (searchQuery === '') {
+            } else {
                 apiCall(`${API_URLS.PRODUCT}/products`).then(result => setProducts(result.data)).catch(err => showToast(err.message, 'error'));
             }
         };
         searchProducts();
-    }, [debouncedSearchQuery, searchQuery]);
+    }, [debouncedSearchQuery]);
 
     useEffect(() => {
         if (user) fetchAllData();
     }, [user, fetchAllData]);
     
     useEffect(() => {
-        if (products.length > 0) {
-            const fetchAllRatings = async () => {
-                try {
-                    const result = await apiCall(`${API_URLS.REVIEW}/reviews/averages`);
-                    setRatings(result.data || {});
-                } catch {
-                    // Leave ratings empty so cards gracefully show "No reviews yet"
-                }
-            };
-            fetchAllRatings();
-        }
-    }, [products]);
+        if (!user) return;
+        const fetchAllRatings = async () => {
+            try {
+                const result = await apiCall(`${API_URLS.REVIEW}/reviews/averages`);
+                setRatings(result.data || {});
+            } catch {
+                // Leave ratings empty so cards gracefully show "No reviews yet"
+            }
+        };
+        fetchAllRatings();
+    }, [user]);
 
     const handleUpdateCart = async (productId, quantity) => {
         if (quantity > 0) {

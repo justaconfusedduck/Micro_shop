@@ -1,4 +1,5 @@
 import os
+import re
 from pymongo import MongoClient, DESCENDING
 import json
 import uuid
@@ -13,12 +14,12 @@ from functools import wraps
 load_dotenv()
 
 app = Flask(__name__)
-CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173","http://192.168.1.*","http://172.31.30.*"])
+CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173", re.compile(r"^http://(192\.168\.1|172\.31\.30)\.\d+(:\d+)?$")] + ([os.environ['FRONTEND_URL']] if os.environ.get('FRONTEND_URL') else []))
 
-PRODUCT_SERVICE_URL = "http://product_service:5002"
-INVENTORY_SERVICE_URL = "http://inventory_service:5003"
-CART_SERVICE_URL = "http://cart_service:5004"
-PAYMENT_SERVICE_URL = "http://payment_service:5007"
+PRODUCT_SERVICE_URL = os.environ.get("PRODUCT_SERVICE_URL", "http://127.0.0.1:5002")
+INVENTORY_SERVICE_URL = os.environ.get("INVENTORY_SERVICE_URL", "http://127.0.0.1:5003")
+CART_SERVICE_URL = os.environ.get("CART_SERVICE_URL", "http://127.0.0.1:5004")
+PAYMENT_SERVICE_URL = os.environ.get("PAYMENT_SERVICE_URL", "http://127.0.0.1:5007")
 
 MONGO_URI = os.environ.get('ORDER_DB_URI')
 SECRET_KEY = os.environ.get('SECRET_KEY')
@@ -113,6 +114,17 @@ def create_order(current_user_id):
     except requests.exceptions.RequestException as e:
         return jsonify({"message": f"Could not fetch product details: {e}"}), 500
 
+    def restore_inventory():
+        for dec_item in inventory_decreased_items:
+            try:
+                requests.post(
+                    f"{INVENTORY_SERVICE_URL}/inventory/increase",
+                    json={"product_id": dec_item['product_id'], "quantity": dec_item['quantity']},
+                    timeout=5
+                )
+            except requests.exceptions.RequestException as restore_err:
+                print(f"!!! WARNING: Could not restore inventory for {dec_item['product_id']}: {restore_err}")
+
     inventory_decreased_items = []
     try:
         for item in order_items:
@@ -127,6 +139,7 @@ def create_order(current_user_id):
             
             inventory_decreased_items.append(item)
     except Exception as e:
+        restore_inventory()
         return jsonify({"message": f"{e}"}), 400
 
     try:
@@ -143,6 +156,7 @@ def create_order(current_user_id):
         payment_data = payment_response.json()
         transaction_id = payment_data['transaction_id']
     except Exception as e:
+        restore_inventory()
         return jsonify({"message": f"Payment failed: {e}"}), 402
 
     try:
@@ -157,6 +171,7 @@ def create_order(current_user_id):
         }
         orders_collection.insert_one(new_order)
     except Exception as e:
+        restore_inventory()
         return jsonify({"message": "Could not save order"}), 500
 
     try:

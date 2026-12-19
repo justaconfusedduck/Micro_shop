@@ -1,6 +1,7 @@
 # cart_service.py (Corrected to use .env and include remove functionality)
 
 import os
+import re
 from pymongo import MongoClient
 from flask import Flask, request, jsonify
 from flask_cors import CORS
@@ -11,7 +12,7 @@ load_dotenv()
 
 # 1. --- SETUP ---
 app = Flask(__name__)
-CORS(app, supports_credentials=True, origins=["null", "http://127.0.0.1:8080", "http://localhost:5173","http://192.168.1.*","http://172.31.30.*"])
+CORS(app, supports_credentials=True, origins=["null", "http://127.0.0.1:8080", "http://localhost:5173", "http://127.0.0.1:5173", re.compile(r"^http://(192\.168\.1|172\.31\.30)\.\d+(:\d+)?$")] + ([os.environ['FRONTEND_URL']] if os.environ.get('FRONTEND_URL') else []))
 
 # --- MONGODB ATLAS CONNECTION ---
 # Securely load the URI from the environment variable defined in your .env file

@@ -51,6 +51,11 @@ services:
       - .:/app
     env_file:
       - .env
+    environment:
+      - PRODUCT_SERVICE_URL=http://product_service:5002
+      - INVENTORY_SERVICE_URL=http://inventory_service:5003
+      - CART_SERVICE_URL=http://cart_service:5004
+      - PAYMENT_SERVICE_URL=http://payment_service:5007
 
   wishlist_service:
     build: .
@@ -81,3 +86,5 @@ services:
       - .:/app
     env_file:
       - .env
+    environment:
+      - ORDER_SERVICE_URL=http://order_service:5005

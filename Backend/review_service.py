@@ -1,4 +1,5 @@
 import os
+import re
 from pymongo import MongoClient, DESCENDING, ASCENDING
 import json
 import uuid
@@ -13,10 +14,10 @@ from functools import wraps
 load_dotenv()
 
 app = Flask(__name__)
-CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173","http://192.168.1.*","http://172.31.30.*"])
+CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173", re.compile(r"^http://(192\.168\.1|172\.31\.30)\.\d+(:\d+)?$")] + ([os.environ['FRONTEND_URL']] if os.environ.get('FRONTEND_URL') else []))
 
 MONGO_URI = os.environ.get('REVIEW_DB_URI')
-ORDER_SERVICE_URL = "http://order_service:5005"
+ORDER_SERVICE_URL = os.environ.get("ORDER_SERVICE_URL", "http://127.0.0.1:5005")
 SECRET_KEY = os.environ.get('SECRET_KEY')
 
 if not MONGO_URI or not SECRET_KEY or not ORDER_SERVICE_URL:

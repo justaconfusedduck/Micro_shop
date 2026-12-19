@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import random
 import uuid
@@ -12,7 +13,7 @@ load_dotenv()
 
 app = Flask(__name__)
 # Enable CORS to match your other services
-CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173","http://192.168.1.*","http://172.31.30.*"])
+CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173", re.compile(r"^http://(192\.168\.1|172\.31\.30)\.\d+(:\d+)?$")] + ([os.environ['FRONTEND_URL']] if os.environ.get('FRONTEND_URL') else []))
 
 @app.route("/payment/process", methods=['POST', 'OPTIONS'])
 def process_payment():

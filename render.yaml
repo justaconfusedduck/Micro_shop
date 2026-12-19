@@ -1,0 +1,145 @@
+services:
+  - type: web
+    name: micro-shop-user
+    runtime: python
+    rootDir: Backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn user_services:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SECRET_KEY
+        sync: false
+      - key: USER_DB_URI
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: OTP_ENABLED
+        value: "false"
+      - key: CAPTCHA_ENABLED
+        value: "false"
+      - key: COOKIE_SECURE
+        value: "true"
+
+  - type: web
+    name: micro-shop-product
+    runtime: python
+    rootDir: Backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn product_services:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SECRET_KEY
+        sync: false
+      - key: PRODUCT_DB_URI
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+
+  - type: web
+    name: micro-shop-inventory
+    runtime: python
+    rootDir: Backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn inventory_services:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SECRET_KEY
+        sync: false
+      - key: INVENTORY_DB_URI
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+
+  - type: web
+    name: micro-shop-cart
+    runtime: python
+    rootDir: Backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn cart_services:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: CART_DB_URI
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+
+  - type: web
+    name: micro-shop-order
+    runtime: python
+    rootDir: Backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn order_services:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SECRET_KEY
+        sync: false
+      - key: ORDER_DB_URI
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: PRODUCT_SERVICE_URL
+        sync: false
+      - key: INVENTORY_SERVICE_URL
+        sync: false
+      - key: CART_SERVICE_URL
+        sync: false
+      - key: PAYMENT_SERVICE_URL
+        sync: false
+
+  - type: web
+    name: micro-shop-wishlist
+    runtime: python
+    rootDir: Backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn wishlist_service:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: WISHLIST_DB_URI
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+
+  - type: web
+    name: micro-shop-payment
+    runtime: python
+    rootDir: Backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn payment_service:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: FRONTEND_URL
+        sync: false
+
+  - type: web
+    name: micro-shop-review
+    runtime: python
+    rootDir: Backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn review_service:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SECRET_KEY
+        sync: false
+      - key: REVIEW_DB_URI
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: ORDER_SERVICE_URL
+        sync: false
+

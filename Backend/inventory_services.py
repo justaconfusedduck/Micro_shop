@@ -1,4 +1,5 @@
 import os
+import re
 from pymongo import MongoClient
 from flask import Flask, request, jsonify
 from flask_cors import CORS
@@ -9,7 +10,7 @@ from functools import wraps
 load_dotenv()
 
 app = Flask(__name__)
-CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173","http://192.168.1.*","http://172.31.30.*"])
+CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173", re.compile(r"^http://(192\.168\.1|172\.31\.30)\.\d+(:\d+)?$")] + ([os.environ['FRONTEND_URL']] if os.environ.get('FRONTEND_URL') else []))
 
 MONGO_URI = os.environ.get('INVENTORY_DB_URI')
 SECRET_KEY = os.environ.get('SECRET_KEY')
@@ -93,6 +94,25 @@ def decrease_inventory():
     except Exception as e:
         print(f"Database error: {e}")
         return jsonify({"message": "Error updating inventory"}), 500
+
+@app.route("/inventory/increase", methods=['POST'])
+def increase_inventory():
+    data = request.get_json()
+    product_id = data.get('product_id')
+    quantity_to_increase = data.get('quantity')
+
+    if not product_id or not isinstance(quantity_to_increase, int) or quantity_to_increase <= 0:
+        return jsonify({"message": "Valid Product ID and positive quantity are required"}), 400
+
+    try:
+        inventory_collection.update_one(
+            {'product_id': product_id},
+            {'$inc': {'quantity': quantity_to_increase}}
+        )
+        return jsonify({"message": "Inventory restored successfully"}), 200
+    except Exception as e:
+        print(f"Database error: {e}")
+        return jsonify({"message": "Error restoring inventory"}), 500
 
 @app.route("/admin/inventory", methods=['GET', 'OPTIONS'])
 @admin_required

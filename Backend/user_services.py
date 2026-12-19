@@ -1,6 +1,7 @@
 # user_service.py (Updated with a secure, two-step registration flow)
 
 # --- 1. IMPORTS ---
+import re
 import os
 import io
 import uuid
@@ -34,6 +35,7 @@ PRE_AUTH_TOKEN_EXPIRES = timedelta(minutes=5)
 OTP_ENABLED = os.environ.get('OTP_ENABLED', 'true').lower() == 'true'
 # --- NEW: Added CAPTCHA variable ---
 CAPTCHA_ENABLED = os.environ.get('CAPTCHA_ENABLED', 'true').lower() == 'true'
+COOKIE_SECURE = os.environ.get('COOKIE_SECURE', 'false').lower() == 'true'
 MAILGUN_API_KEY = os.environ.get('MAILGUN_API_KEY')
 MAILGUN_DOMAIN = os.environ.get('MAILGUN_DOMAIN')
 EMAIL_SENDER = os.environ.get('EMAIL_SENDER')
@@ -45,7 +47,7 @@ if OTP_ENABLED and not all([MAILGUN_API_KEY, MAILGUN_DOMAIN, EMAIL_SENDER]):
 
 # Flask App Initialization
 app = Flask(__name__)
-CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173","http://192.168.1.*","http://172.31.30.*"])
+CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173", re.compile(r"^http://(192\.168\.1|172\.31\.30)\.\d+(:\d+)?$")] + ([os.environ['FRONTEND_URL']] if os.environ.get('FRONTEND_URL') else []))
 
 # Extension Initialization
 limiter = Limiter(get_remote_address, app=app, default_limits=["200/day", "50/hour"], storage_uri="memory://")
@@ -56,7 +58,8 @@ client = MongoClient(MONGO_URI)
 db = client.user_db
 users_collection = db.users
 refresh_tokens_collection = db.refresh_tokens
-captcha_store = {}
+pending_registrations = db.pending_registrations
+captcha_store = {}  # ponytail: in-memory, switch to Redis/Mongo if multi-worker or restarts matter
 
 # --- 3. SECURITY & DECORATORS ---
 def admin_required(f):
@@ -100,16 +103,14 @@ def _create_and_set_tokens(username, user_role):
     refresh_tokens_collection.insert_one({'token': refresh_token, 'username': username})
     response = make_response(jsonify({'message': 'Login successful', 'access_token': access_token, 'username': username}))
     
-    # --- FIX: Added secure=True for SameSite=None cookie ---
     response.set_cookie(
-        'refresh_token', 
-        refresh_token, 
-        httponly=True, 
-        samesite='None', 
+        'refresh_token',
+        refresh_token,
+        httponly=True,
+        samesite='None' if COOKIE_SECURE else 'Lax',
         expires=datetime.now(timezone.utc) + REFRESH_TOKEN_EXPIRES,
-        secure=True  # <-- THIS IS THE FIX
+        secure=COOKIE_SECURE
     )
-    # --- END OF FIX ---
     
     return response
 
@@ -150,18 +151,37 @@ def register_start():
             return jsonify({"message": "Incorrect CAPTCHA"}), 401
     # --- END OF NEW ---
         
+    password_hash = generate_password_hash(password, method='pbkdf2:sha256')
+    if not OTP_ENABLED:
+        users_collection.insert_one({
+            "username": username,
+            "password": password_hash,
+            "email": email,
+            "role": role,
+        })
+        return jsonify({"message": f"User '{username}' registered successfully!"}), 201
+
     otp = "".join(random.choices(string.digits, k=6))
     if not send_otp_email(email, otp):
         return jsonify({"message": "Failed to send verification email."}), 500
 
+    otp_expiry = datetime.now(timezone.utc) + PRE_AUTH_TOKEN_EXPIRES
+    pending_registrations.update_one(
+        {"username": username},
+        {"$set": {
+            "username": username,
+            "password": password_hash,
+            "email": email,
+            "role": role,
+            "otp": otp,
+            "otp_expiry": otp_expiry,
+        }},
+        upsert=True
+    )
     pre_reg_token = jwt.encode({
         'scope': 'pre-reg-otp',
-        'username': username,
-        'password': generate_password_hash(password, method='pbkdf2:sha256'),
-        'email': email,
-        'role': role,
-        'otp': otp,
-        'exp': datetime.now(timezone.utc) + PRE_AUTH_TOKEN_EXPIRES
+        'sub': username,
+        'exp': otp_expiry
     }, SECRET_KEY, algorithm="HS256")
 
     return jsonify({'message': 'OTP sent to your email', 'pre_reg_token': pre_reg_token}), 206
@@ -177,15 +197,21 @@ def register_verify():
     try:
         payload = jwt.decode(pre_reg_token, SECRET_KEY, algorithms=["HS256"])
         if payload.get('scope') != 'pre-reg-otp': return jsonify({'message': 'Invalid token scope'}), 401
-        if payload.get('otp') != otp_code: return jsonify({'message': 'Invalid OTP code'}), 401
+        pending = pending_registrations.find_one({"username": payload['sub']})
+        if not pending: return jsonify({'message': 'Verification session not found or expired.'}), 401
+        if datetime.now(timezone.utc) > pending['otp_expiry'].replace(tzinfo=timezone.utc):
+            pending_registrations.delete_one({"username": payload['sub']})
+            return jsonify({'message': 'OTP has expired!'}), 401
+        if pending.get('otp') != otp_code: return jsonify({'message': 'Invalid OTP code'}), 401
 
         users_collection.insert_one({
-            "username": payload['username'],
-            "password": payload['password'],
-            "email": payload['email'],
-            "role": payload['role'],
+            "username": pending['username'],
+            "password": pending['password'],
+            "email": pending['email'],
+            "role": pending['role'],
         })
-        return jsonify({"message": f"User '{payload['username']}' registered successfully!"}), 201
+        pending_registrations.delete_one({"username": payload['sub']})
+        return jsonify({"message": f"User '{pending['username']}' registered successfully!"}), 201
 
     except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
         return jsonify({'message': 'Verification token is invalid or has expired.'}), 401
@@ -271,7 +297,7 @@ def logout():
     token = request.cookies.get('refresh_token')
     if token: refresh_tokens_collection.delete_one({'token': token})
     response = make_response(jsonify({'message': 'Successfully logged out.'}))
-    response.set_cookie('refresh_token', '', expires=0)
+    response.set_cookie('refresh_token', '', expires=0, httponly=True, samesite='None' if COOKIE_SECURE else 'Lax', secure=COOKIE_SECURE)
     return response
 
 # --- THIS IS THE FIX: Added 'OPTIONS' to the methods list ---

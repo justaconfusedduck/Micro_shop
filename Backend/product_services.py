@@ -1,6 +1,7 @@
 # product_service.py (Updated with an Admin-only delete route)
 
 import os
+import re
 from pymongo import MongoClient
 from flask import Flask, jsonify, request # Make sure 'request' is imported
 from flask_cors import CORS
@@ -15,7 +16,7 @@ load_dotenv()
 # 1. --- SETUP ---
 app = Flask(__name__)
 # Updated CORS origins to match your other services
-CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173","http://192.168.1.*","http://172.31.30.*"])
+CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173", re.compile(r"^http://(192\.168\.1|172\.31\.30)\.\d+(:\d+)?$")] + ([os.environ['FRONTEND_URL']] if os.environ.get('FRONTEND_URL') else []))
 
 MONGO_URI = os.environ.get('PRODUCT_DB_URI')
 SECRET_KEY = os.environ.get('SECRET_KEY') # Needed to decode JWTs
@@ -34,8 +35,7 @@ def seller_required(f):
         # --- THIS IS THE FIX ---
         # Allow all OPTIONS requests to pass through for CORS preflight
         if request.method == 'OPTIONS':
-            return f(*args, **kwargs)
-        # --- END OF FIX ---
+            return jsonify({}), 200
             
         token = request.headers.get('Authorization', ' ').split(" ")[-1]
         if not token: return jsonify({'message': 'Authentication Token is missing!'}), 401
@@ -53,7 +53,7 @@ def admin_required(f):
         # --- THIS IS THE FIX ---
         # Allow all OPTIONS requests to pass through for CORS preflight
         if request.method == 'OPTIONS':
-            return f(*args, **kwargs)
+            return jsonify({}), 200
         # --- END OF FIX ---
             
         token = request.headers.get('Authorization', ' ').split(" ")[-1]

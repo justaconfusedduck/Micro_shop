@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth, apiCall } from '../Auth.jsx';
 
+const API_HOST = import.meta.env.VITE_API_HOST || 'http://127.0.0.1';
 const API_URLS = {
-    PRODUCT: 'http://172.31.30.53:5002',
-    ORDER: 'http://172.31.30.53:5005',
-    REVIEW: 'http://172.31.30.53:5008',
+    PRODUCT: import.meta.env.VITE_PRODUCT_API || `${API_HOST}:5002`,
+    ORDER: import.meta.env.VITE_ORDER_API || `${API_HOST}:5005`,
+    REVIEW: import.meta.env.VITE_REVIEW_API || `${API_HOST}:5008`,
 };
 
 const Toast = ({ message, type, onDismiss }) => {

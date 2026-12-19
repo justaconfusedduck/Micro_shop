@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, createContext, useContext } from 'react';
 import { jwtDecode } from 'jwt-decode';
 
+const API_HOST = import.meta.env.VITE_API_HOST || 'http://127.0.0.1';
 const API_URLS = {
-    USER: 'http://172.31.30.53:5001',
+    USER: import.meta.env.VITE_USER_API || `${API_HOST}:5001`,
 };
 
 const isCaptchaEnabled = import.meta.env.VITE_CAPTCHA_ENABLED !== 'false';
@@ -209,6 +210,9 @@ const AuthPage = () => {
                 setMessage(result.data.message);
                 setPreAuthToken(result.data.pre_reg_token);
                 setView('otp-register');
+            } else if (result.status === 201) {
+                setMessage(result.data.message + " You can now log in.");
+                setView('login');
             }
         } catch (err) { 
             setError(err.message);
@@ -256,7 +260,7 @@ const AuthPage = () => {
                                         <img src={captcha.image} alt="CAPTCHA" className="rounded border border-ocean-accent/30" />
                                         <button type="button" onClick={fetchCaptcha} className="ml-4 p-2 text-ocean-text-muted hover:text-ocean-text transition-colors" title="Get a new CAPTCHA"><svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h5M20 20v-5h-5M20 4h-5v5M4 20h5v-5" /></svg></button>
                                     </div>
-                                    <input type="text" placeholder="Enter CAPTCHA" value={captchaAnswer} onChange={e => setCaptchaAnswer(e.g.value)} className="w-full px-4 py-2 text-center border-ocean-accent/50 rounded-md focus:ring-2 focus:ring-ocean-secondary outline-none" />
+                                    <input type="text" placeholder="Enter CAPTCHA" value={captchaAnswer} onChange={e => setCaptchaAnswer(e.target.value)} className="w-full px-4 py-2 text-center border-ocean-accent/50 rounded-md focus:ring-2 focus:ring-ocean-secondary outline-none" />
                                 </div>
                             )}
                             <fieldset className="pt-2"><legend className="text-sm font-medium text-ocean-text-muted">I am a:</legend><div className="flex items-center mt-2 space-x-6"><label className="flex items-center"><input type="radio" name="role" value="buyer" checked={role === 'buyer'} onChange={() => setRole('buyer')} className="w-4 h-4 text-ocean-secondary border-ocean-accent/50 focus:ring-ocean-secondary" /><span className="ml-2 text-sm text-ocean-text-muted">Buyer</span></label><label className="flex items-center"><input type="radio" name="role" value="seller" checked={role === 'seller'} onChange={() => setRole('seller')} className="w-4 h-4 text-ocean-secondary border-ocean-accent/50 focus:ring-ocean-secondary" /><span className="ml-2 text-sm text-ocean-text-muted">Seller</span></label></div></fieldset>

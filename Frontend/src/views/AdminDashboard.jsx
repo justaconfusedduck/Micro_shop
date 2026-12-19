@@ -5,12 +5,13 @@ import {
     BarChart, Bar
 } from 'recharts';
 
+const API_HOST = import.meta.env.VITE_API_HOST || 'http://127.0.0.1';
 const API_URLS = {
-    USER: 'http://172.31.30.53:5001',
-    PRODUCT: 'http://172.31.30.53:5002',
-    INVENTORY: 'http://172.31.30.53:5003',
-    ORDER: 'http://172.31.30.53:5005',
-    REVIEW: 'http://172.31.30.53:5008',
+    USER: import.meta.env.VITE_USER_API || `${API_HOST}:5001`,
+    PRODUCT: import.meta.env.VITE_PRODUCT_API || `${API_HOST}:5002`,
+    INVENTORY: import.meta.env.VITE_INVENTORY_API || `${API_HOST}:5003`,
+    ORDER: import.meta.env.VITE_ORDER_API || `${API_HOST}:5005`,
+    REVIEW: import.meta.env.VITE_REVIEW_API || `${API_HOST}:5008`,
 };
 
 const StatCard = ({ title, value, icon }) => (

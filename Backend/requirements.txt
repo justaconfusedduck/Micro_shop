@@ -45,3 +45,4 @@ wrapt==1.17.3
 zope.event==6.0
 zope.interface==8.0.1
 Faker==19.13.0
+gunicorn==23.0.0

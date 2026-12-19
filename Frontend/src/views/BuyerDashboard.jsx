@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth, apiCall } from '../Auth';
 
+const API_HOST = import.meta.env.VITE_API_HOST || 'http://127.0.0.1';
 const API_URLS = {
-    PRODUCT: 'http://172.31.30.53:5002',
-    INVENTORY: 'http://172.31.30.53:5003',
-    CART: 'http://172.31.30.53:5004',
-    ORDER: 'http://172.31.30.53:5005',
-    WISHLIST: 'http://172.31.30.53:5006',
-    REVIEW: 'http://172.31.30.53:5008',
+    PRODUCT: import.meta.env.VITE_PRODUCT_API || `${API_HOST}:5002`,
+    INVENTORY: import.meta.env.VITE_INVENTORY_API || `${API_HOST}:5003`,
+    CART: import.meta.env.VITE_CART_API || `${API_HOST}:5004`,
+    ORDER: import.meta.env.VITE_ORDER_API || `${API_HOST}:5005`,
+    WISHLIST: import.meta.env.VITE_WISHLIST_API || `${API_HOST}:5006`,
+    REVIEW: import.meta.env.VITE_REVIEW_API || `${API_HOST}:5008`,
 };
 
 const Toast = ({ message, type, onDismiss }) => {
@@ -131,7 +132,7 @@ const ReviewModal = ({ item, onClose, showToast }) => {
         }
         setIsSubmitting(true);
         try {
-            await apiCall(`${API_URLS.REVIEW}/reviews`, {
+            await apiCall(`${API_URLS.REVIEW}/reviews/submit`, {
                 method: 'POST',
                 body: JSON.stringify({
                     product_id: item.product_id,

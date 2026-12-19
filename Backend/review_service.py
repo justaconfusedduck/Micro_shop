@@ -77,6 +77,24 @@ def admin_required(f):
         return f(*args, **kwargs)
     return decorated
 
+@app.route("/reviews/averages", methods=['GET', 'OPTIONS'])
+def get_all_average_ratings():
+    if request.method == 'OPTIONS':
+        return jsonify({}), 200
+    try:
+        pipeline = [
+            {"$match": {"status": "approved"}},
+            {"$group": {"_id": "$product_id", "averageRating": {"$avg": "$rating"}, "reviewCount": {"$sum": 1}}}
+        ]
+        results = list(reviews_collection.aggregate(pipeline))
+        ratings_map = {
+            r['_id']: {"averageRating": r['averageRating'], "reviewCount": r['reviewCount']}
+            for r in results
+        }
+        return jsonify(ratings_map), 200
+    except Exception as e:
+        return jsonify({"message": f"Error fetching average ratings: {e}"}), 500
+
 @app.route("/reviews/average/<string:product_id>", methods=['GET', 'OPTIONS'])
 def get_average_rating(product_id):
     if request.method == 'OPTIONS':

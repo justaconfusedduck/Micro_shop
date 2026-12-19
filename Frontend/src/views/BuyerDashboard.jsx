@@ -361,21 +361,12 @@ export const BuyerDashboard = () => {
     useEffect(() => {
         if (products.length > 0) {
             const fetchAllRatings = async () => {
-                const ratingPromises = products.map(p => 
-                    apiCall(`${API_URLS.REVIEW}/reviews/average/${p.id}`)
-                );
-                const results = await Promise.allSettled(ratingPromises);
-                const ratingsMap = results.reduce((acc, result) => {
-                    if (result.status === 'fulfilled' && result.value.data) {
-                        const data = result.value.data;
-                        acc[data.product_id] = {
-                            averageRating: data.averageRating,
-                            reviewCount: data.reviewCount
-                        };
-                    }
-                    return acc;
-                }, {});
-                setRatings(ratingsMap);
+                try {
+                    const result = await apiCall(`${API_URLS.REVIEW}/reviews/averages`);
+                    setRatings(result.data || {});
+                } catch {
+                    // Leave ratings empty so cards gracefully show "No reviews yet"
+                }
             };
             fetchAllRatings();
         }
